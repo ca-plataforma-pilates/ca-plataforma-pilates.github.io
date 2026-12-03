@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Studio AlinhaMente Demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="App do Studio AlinhaMente Demo">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Studio AlinhaMente Demo">
+<meta property="og:description" content="App do studio – agenda, presença e avisos">
+<meta property="og:image" content="icone-512.png">
+<meta name="theme-color" content="#00434C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AlinhaMente Demo">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icone-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #00434C; }
+  #app { position: fixed; border: 0; background: #00434C;
+    top: env(safe-area-inset-top, 0px); bottom: 0; left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px);
+    width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); height: calc(100% - env(safe-area-inset-top, 0px)); }
+  #medida { position: fixed; visibility: hidden; pointer-events: none; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  #abertura { position: fixed; inset: 0; display: grid; place-items: center; align-content: center; gap: 18px; background: #00434C; color: #fff;
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 24px; transition: opacity .35s; z-index: 2; }
+  #abertura img { width: 92px; height: 92px; border-radius: 22px; }
+  #abertura .nome { font-weight: 800; font-size: 19px; }
+  #abertura .ajuda { font-size: 13px; opacity: .8; max-width: 32ch; }
+  #abertura a { color: #fff; }
+  #abertura .dev { margin-top: 28px; display: inline-flex; flex-direction: column; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.22); border-radius: 12px; padding: 9px 16px 10px; }
+  #abertura .dev small { font-size: 10.5px; color: rgba(255,255,255,.6); }
+  #abertura .dev span { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+  #abertura .dev svg { height: 18px; width: auto; }
+  .some { opacity: 0; pointer-events: none; }
+  #dica { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 5; background: #fff; color: #1F1B18; border: 1.5px solid #005F6B;
+    border-radius: 14px; padding: 12px 40px 12px 14px; font: 14px/1.4 system-ui, -apple-system, sans-serif; box-shadow: 0 8px 28px rgba(0,0,0,.3); transition: opacity .3s; }
+  #dica button { position: absolute; top: 6px; right: 6px; border: 0; background: none; font-size: 20px; padding: 6px 10px; color: #6E7378; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="abertura">
+  <img src="icone-512.png" alt="">
+  <div class="nome">Studio AlinhaMente Demo</div>
+  <div class="ajuda" id="ajuda">Carregando…</div>
+  <div class="dev"><small>Desenvolvido por</small><span><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="158 86 498 216"><path fill="#5A76FF" d="M 272.1,90.4 A 110 103.4 0 0 0 272.1,297.2 Z"/><path fill="#FFFFFF" d="M 289.2,90.4 L 372.9,90.4 L 372.9,173.9 Z"/><path fill="#FFFFFF" d="M 372.9,297.2 L 372.9,213.7 L 289.2,297.2 Z"/><path fill="#FFFFFF" d="M 442.9,213.7 L 390.3,297.2 L 495.5,297.2 Z"/><path fill="#5A76FF" d="M 585.5,193.5 L 520.6,90.4 L 455.3,194.1 L 520.2,297.2 L 650.4,297.2 Z"/></svg>Arquitetura e Engenharia</span></div>
+</div>
+<iframe id="app" title="Studio AlinhaMente Demo" allow="clipboard-write; geolocation"></iframe>
+<div id="medida"></div>
+<script>
+/* ===================================================================
+ * Portal do app do studio (plataforma AlinhaMente).
+ * Abre o app do studio (Google Apps Script) em tela cheia e guarda
+ * a sessão neste aparelho, para não pedir a senha toda vez.
+ * Baseado no portal do Flecha Secreta, já usado em produção.
+ * =================================================================== */
+var APP = 'https://script.google.com/macros/s/AKfycbz-uRkfgIhkKeLzcHqw0SRDX-kVlilD1APE8JBGAchS8LbOJDnkVHH1t2uZsygRt6BH/exec';          // endereço do app da Web do studio (termina em /exec)
+var CHAVE = 'am-demo';        // onde a sessão fica guardada neste aparelho
+
+function ler() { try { return JSON.parse(localStorage.getItem(CHAVE) || '{}'); } catch (e) { return {}; } }
+function gravar(d) { try { localStorage.setItem(CHAVE, JSON.stringify(d)); } catch (e) {} }
+function margens() { var cs = getComputedStyle(document.getElementById('medida')); return { topo: parseFloat(cs.paddingTop) || 0, base: parseFloat(cs.paddingBottom) || 0 }; }
+
+/* Links de convite (?acao=convite&t=...) seguem para o app; o endereço é limpo em seguida */
+var busca = location.search;
+if (busca) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+var frame = document.getElementById('app');
+if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(APP)) {
+  document.getElementById('ajuda').textContent = 'Este app ainda não foi ligado ao studio. Fale com o suporte.';
+} else {
+  frame.src = APP + (/^\?acao=(convite|redefinir)&t=[a-f0-9]{64}$/.test(busca) ? busca : '');
+}
+
+/* Conversa segura com o app: só aceita mensagens vindas do Google Apps Script */
+function doGoogle(origem) { try { return /\.googleusercontent\.com$/.test(new URL(origem).hostname); } catch (e) { return false; } }
+var appFonte = null, appOrigem = '';
+window.addEventListener('message', function (ev) {
+  if (!doGoogle(ev.origin) || !ev.data || !ev.data.am) return;
+  if (ev.data.am === 'pedir') {
+    appFonte = ev.source; appOrigem = ev.origin;
+    ev.source.postMessage({ am: 'dados', dados: ler(), margens: margens() }, ev.origin);
+    esconderAbertura();
+  } else if (ev.data.am === 'salvar' && typeof ev.data.chave === 'string' && /^am-[a-z-]{1,30}$/.test(ev.data.chave)) {
+    var d = ler();
+    if (ev.data.valor == null) delete d[ev.data.chave]; else d[ev.data.chave] = String(ev.data.valor).slice(0, 2000);
+    gravar(d);
+  } else if (ev.data.am === 'abrir-link') {
+    abrirLink(ev.data.url);
+  }
+});
+
+/* Abre links (WhatsApp, e-mail) fora do app, só http e https */
+function abrirLink(u) {
+  if (typeof u !== 'string' || u.length > 4000) return;
+  try { var o = new URL(u); if (o.protocol !== 'https:' && o.protocol !== 'http:') return; var w = window.open(o.href, '_blank'); if (w) w.opener = null; } catch (e) {}
+}
+
+/* iPhone: com o teclado aberto, o app passa a ocupar só a área visível; ao fechar, volta ao normal */
+var encolhido = false, altCheia = 0;
+function alturaCheia() { var v = window.visualViewport; altCheia = Math.max(altCheia, window.innerHeight || 0, v ? v.height : 0); return altCheia; }
+alturaCheia();
+window.addEventListener('orientationchange', function () { altCheia = 0; });
+function tecladoAberto() { var v = window.visualViewport; return !!(v && v.height < alturaCheia() - 120); }
+function ajustarAoTeclado() {
+  var v = window.visualViewport; if (!v) return;
+  if (!tecladoAberto()) { if (encolhido) { encolhido = false; frame.style.height = ''; frame.style.bottom = ''; } if (window.scrollY) window.scrollTo(0, 0); return; }
+  var alt = Math.max(160, Math.round(v.height - margens().topo)) + 'px';
+  if (frame.style.height !== alt) { frame.style.height = alt; frame.style.bottom = 'auto'; }
+  encolhido = true;
+  if (window.scrollY) window.scrollTo(0, 0);
+}
+if (window.visualViewport) { window.visualViewport.addEventListener('resize', ajustarAoTeclado); window.visualViewport.addEventListener('scroll', ajustarAoTeclado); }
+
+/* No Safari do iPhone (fora do ícone), uma dica para adicionar à tela de início */
+(function () {
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var noIcone = window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  if (!ios || noIcone) return;
+  try { if (Date.now() < (+localStorage.getItem(CHAVE + ':dica') || 0)) return; } catch (e) {}
+  var d = document.createElement('div'); d.id = 'dica';
+  d.innerHTML = '📲 Para abrir com um toque: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.<button aria-label="Fechar">✕</button>';
+  function fechar() { d.style.opacity = '0'; setTimeout(function () { d.remove(); }, 300); try { localStorage.setItem(CHAVE + ':dica', String(Date.now() + 3 * 864e5)); } catch (e) {} }
+  d.querySelector('button').onclick = fechar;
+  setTimeout(function () { document.body.appendChild(d); setTimeout(fechar, 12000); }, 3000);
+})();
+
+var abertura = document.getElementById('abertura');
+function esconderAbertura() { abertura.classList.add('some'); }
+frame.addEventListener('load', function () { setTimeout(esconderAbertura, 2500); });
+setTimeout(function () {
+  if (abertura.classList.contains('some') || !frame.src) return;
+  var a = document.createElement('a'); a.href = APP; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'abra o app direto';
+  var aj = document.getElementById('ajuda'); aj.textContent = 'Está demorando? Verifique a internet ou '; aj.appendChild(a); aj.appendChild(document.createTextNode('.'));
+}, 12000);
+</script>
+</body>
+</html>
