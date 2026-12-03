@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="capa">
 <head>
 <meta charset="utf-8">
 <title>Studio AlinhaMente Demo</title>
@@ -20,8 +20,13 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icone-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #00434C; }
-  #app { position: fixed; border: 0; background: #00434C;
+  /* topo na cor do studio (atrás do relógio) e base branca (atrás da barra do iPhone), igual à barra de abas do app;
+     nas telas de entrada o app avisa e a base também fica na cor do topo */
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  html { background: #fff; }
+  body { background: linear-gradient(#00434C 0 50%, #fff 50% 100%); }
+  html.capa, body.capa { background: #00434C; }
+  #app { position: fixed; border: 0; background: transparent;
     top: env(safe-area-inset-top, 0px); bottom: 0; left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px);
     width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); height: calc(100% - env(safe-area-inset-top, 0px)); }
   #medida { position: fixed; visibility: hidden; pointer-events: none; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -41,7 +46,7 @@
   #dica button { position: absolute; top: 6px; right: 6px; border: 0; background: none; font-size: 20px; padding: 6px 10px; color: #6E7378; cursor: pointer; }
 </style>
 </head>
-<body>
+<body class="capa">
 <div id="abertura">
   <img src="icone-512.png" alt="">
   <div class="nome">Studio AlinhaMente Demo</div>
@@ -87,6 +92,9 @@ window.addEventListener('message', function (ev) {
     var d = ler();
     if (ev.data.valor == null) delete d[ev.data.chave]; else d[ev.data.chave] = String(ev.data.valor).slice(0, 2000);
     gravar(d);
+  } else if (ev.data.am === 'base') {
+    var capa = ev.data.modo === 'capa';
+    document.body.classList.toggle('capa', capa); document.documentElement.classList.toggle('capa', capa);
   } else if (ev.data.am === 'abrir-link') {
     abrirLink(ev.data.url);
   }
