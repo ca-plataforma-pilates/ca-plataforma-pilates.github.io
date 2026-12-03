@@ -118,6 +118,12 @@ window.addEventListener('message', function (ev) {
     document.body.classList.toggle('capa', capa); document.documentElement.classList.toggle('capa', capa);
   } else if (ev.data.am === 'diag') {
     diagLigar(ev.data.ligar !== false);
+  } else if (ev.data.am === 'foco') {
+    // o teclado está abrindo: informa ao app a faixa visível algumas vezes enquanto ele sobe
+    appFonte = ev.source; appOrigem = ev.origin;
+    [120, 380, 700].forEach(function (ms) { setTimeout(informarVisivel, ms); });
+  } else if (ev.data.am === 'teclado') {
+    voltarDepois(450);
   } else if (ev.data.am === 'abrir-link') {
     abrirLink(ev.data.url);
   }
@@ -129,21 +135,45 @@ function abrirLink(u) {
   try { var o = new URL(u); if (o.protocol !== 'https:' && o.protocol !== 'http:') return; var w = window.open(o.href, '_blank'); if (w) w.opener = null; } catch (e) {}
 }
 
-/* iPhone: com o teclado aberto, o app passa a ocupar só a área visível; ao fechar, volta ao normal */
-var encolhido = false, altCheia = 0;
+/* ---------- Teclado do iPhone (mesma solução do Flecha Secreta) ----------
+ * Com o teclado aberto, o app passa a ocupar SÓ a área visível acima do teclado e a página fica parada no alto:
+ * o cabeçalho continua no lugar e o campo fica logo acima do teclado. O portal informa ao app a faixa visível
+ * ("visivel"), e o app esconde a barra de abas e rola o campo para dentro dela. Se o iPhone insistir em deslizar
+ * a página (mais de 8 vezes na mesma abertura do teclado), desiste e volta ao jeito comum. */
+var encolhido = false, puxadas = 0, desistiu = false, altCheia = 0;
+/* compara com a MAIOR altura já vista: no app instalado, window.innerHeight encolhe junto com o teclado */
 function alturaCheia() { var v = window.visualViewport; altCheia = Math.max(altCheia, window.innerHeight || 0, v ? v.height : 0); return altCheia; }
 alturaCheia();
 window.addEventListener('orientationchange', function () { altCheia = 0; });
 function tecladoAberto() { var v = window.visualViewport; return !!(v && v.height < alturaCheia() - 120); }
 function ajustarAoTeclado() {
   var v = window.visualViewport; if (!v) return;
-  if (!tecladoAberto()) { if (encolhido) { encolhido = false; frame.style.height = ''; frame.style.bottom = ''; } if (window.scrollY) window.scrollTo(0, 0); return; }
+  if (!tecladoAberto()) {
+    if (encolhido) { encolhido = false; frame.style.height = ''; frame.style.bottom = ''; dg('teclado fechou'); }
+    puxadas = 0; desistiu = false; return;
+  }
+  if (desistiu) return;
   var alt = Math.max(160, Math.round(v.height - margens().topo)) + 'px';
-  if (frame.style.height !== alt) { frame.style.height = alt; frame.style.bottom = 'auto'; }
+  if (frame.style.height !== alt) { frame.style.height = alt; frame.style.bottom = 'auto'; dg('encolhe ' + alt); }
   encolhido = true;
-  if (window.scrollY) window.scrollTo(0, 0);
+  if (window.scrollY || document.documentElement.scrollTop) {
+    if (++puxadas > 8) { desistiu = true; encolhido = false; frame.style.height = ''; frame.style.bottom = ''; dg('desiste'); return; }
+    window.scrollTo(0, 0);
+  }
 }
-if (window.visualViewport) { window.visualViewport.addEventListener('resize', ajustarAoTeclado); window.visualViewport.addEventListener('scroll', ajustarAoTeclado); }
+function informarVisivel() {
+  ajustarAoTeclado();
+  if (!appFonte) return;
+  var v = window.visualViewport, r = frame.getBoundingClientRect();
+  var topoV = v ? v.offsetTop : 0, altV = v ? v.height : window.innerHeight;
+  try { appFonte.postMessage({ am: 'visivel', de: topoV - r.top, ate: topoV + altV - r.top, teclado: encolhido, alt: encolhido ? parseInt(frame.style.height, 10) || 0 : 0 }, appOrigem); } catch (e) {}
+}
+if (window.visualViewport) { window.visualViewport.addEventListener('resize', informarVisivel); window.visualViewport.addEventListener('scroll', informarVisivel); }
+window.addEventListener('scroll', function () { if (encolhido) informarVisivel(); });
+/* depois que o teclado FECHA, a página às vezes fica deslocada e o toque cai fora do botão: recoloca no alto */
+var tTopo = null;
+function voltarDepois(ms) { clearTimeout(tTopo); tTopo = setTimeout(function () { if (!tecladoAberto() && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0); }, ms); }
+if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { if (!tecladoAberto()) voltarDepois(250); });
 
 /* No Safari do iPhone (fora do ícone), uma dica para adicionar à tela de início */
 (function () {
